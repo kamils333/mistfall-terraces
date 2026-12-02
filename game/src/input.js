@@ -4,7 +4,7 @@
 
 import { bedRects } from './render/scene.js';
 import { toolbarRects, seedSlots } from './render/hud.js';
-import { seedShopRects, toolShopRects, marketRects, closeButtonRect, fulfillButtonRect, shopTabRects } from './render/dialogue.js';
+import { seedShopRects, toolShopRects, marketRects, closeButtonRect, fulfillButtonRect, shopTabRects, rectForOverlay } from './render/dialogue.js';
 import { tillBed, waterBed, plantSeed, BEDS_PER_TERRACE } from './beds.js';
 import { harvestBed, buySeed, buyTool, sellCrop, fulfillVisitor } from './economy.js';
 import { advanceDay, visitorOnDay, hasTool } from './state.js';
@@ -73,7 +73,7 @@ function handleClick(game, x, y) {
   }
 
   if (state.overlay) {
-    const close = closeButtonRect();
+    const close = closeButtonRect(rectForOverlay(state.overlay));
     if (inRect(x, y, close)) {
       if (state.overlay === 'festival') {
         state.festivalSeen = true;
@@ -118,7 +118,7 @@ function handleClick(game, x, y) {
       }
     }
     if (state.overlay === 'visitor' && state.dialogueVisitor) {
-      const fr = fulfillButtonRect();
+      const fr = fulfillButtonRect(rectForOverlay(state.overlay));
       if (inRect(x, y, fr)) {
         const r = fulfillVisitor(state, state.dialogueVisitor);
         if (r.ok) {

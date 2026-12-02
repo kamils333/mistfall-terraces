@@ -6,7 +6,7 @@
 import { newGame, calendarOf, visitorOnDay } from './state.js';
 import { loadAssets } from './assets.js';
 import { setupInput, visitorHotspotRect } from './input.js';
-import { VIEW, drawSky, drawBackdrop, drawHillside, drawTerraces } from './render/scene.js';
+import { VIEW, drawSky, drawBackdrop, drawHillside, drawGardenDecor, drawTerraces } from './render/scene.js';
 import { drawTopBar, drawBottomBar, drawToolbar, drawToast } from './render/hud.js';
 import { drawSeedShop, drawToolShop, drawMarket, drawVisitorDialogue, drawAchievements, drawFestival } from './render/dialogue.js';
 import { drawFog, drawPollen, drawFireflies } from './render/particles.js';
@@ -108,6 +108,7 @@ function drawPlay() {
   drawSky(ctx, game.state.weatherToday, isEvening);
   drawBackdrop(ctx, game.assets.backdrop, game.clock);
   drawHillside(ctx);
+  drawGardenDecor(ctx);
   if (game.state.weatherToday === 'fireflies') drawFireflies(ctx, game.clock);
   else if (calendar.season !== 'autumn' || game.state.weatherToday === 'clear') drawPollen(ctx, game.clock, calendar.season === 'summer' ? 10 : 16);
   drawTerraces(ctx, game.state, null);

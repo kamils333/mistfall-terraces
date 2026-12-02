@@ -65,6 +65,54 @@ export function drawHillside(ctx) {
   ctx.restore();
 }
 
+function roundedBlob(ctx, x, y, rx, ry, color, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Stone retaining walls, a switchback path and a few flower clusters and trees, so the ground
+ *  between and around the terraces reads as a tended garden rather than bare colour. Every
+ *  position is a fixed constant: nothing here is random, so the scene never shifts between runs. */
+export function drawGardenDecor(ctx) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(138,90,59,0.55)';
+  ctx.lineWidth = 10;
+  ctx.setLineDash([2, 10]);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(VIEW.w / 2, VIEW.sceneBottom);
+  ctx.quadraticCurveTo(VIEW.w / 2 - 120, 560, VIEW.w / 2 + 40, 440);
+  ctx.quadraticCurveTo(VIEW.w / 2 + 160, 380, VIEW.w / 2, 330);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  [[90, 700], [1190, 700], [60, 430], [1220, 460]].forEach(([x, y]) => {
+    ctx.save();
+    ctx.fillStyle = '#6b5636';
+    ctx.fillRect(x - 4, y - 10, 8, 34);
+    roundedBlob(ctx, x, y - 30, 26, 22, '#4a6e3a');
+    roundedBlob(ctx, x - 10, y - 38, 18, 16, '#5E8C4A');
+    ctx.restore();
+  });
+
+  const flowerSpots = [
+    [220, 640], [980, 650], [160, 500], [1080, 410], [340, 420], [910, 540],
+  ];
+  flowerSpots.forEach(([x, y], i) => {
+    const colors = ['#E58AA5', '#F5E9D0', '#E8A33D'];
+    for (let p = 0; p < 4; p++) {
+      const a = (p / 4) * Math.PI * 2;
+      roundedBlob(ctx, x + Math.cos(a) * 9, y + Math.sin(a) * 6, 6, 5, colors[(i + p) % colors.length], 0.85);
+    }
+  });
+}
+
 function terraceGeometry(index) {
   // index 0 is nearest/lowest on screen (largest), index 2 is farthest/highest (smallest, hazier).
   const rows = [

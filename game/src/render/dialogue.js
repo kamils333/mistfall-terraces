@@ -25,9 +25,20 @@ export function panelRect() {
   return { x: 140, y: 110, w: VIEW.w - 280, h: VIEW.h - 260 };
 }
 
-export function closeButtonRect() {
-  const p = panelRect();
-  return { x: p.x + p.w - 40, y: p.y + 10, w: 30, h: 30 };
+/** The visitor and festival cards need less room than the shop grids: a shorter, content-sized
+ *  frame reads as a tidy note rather than a mostly-empty poster. */
+export function cardRect() {
+  return { x: 200, y: 170, w: VIEW.w - 400, h: 400 };
+}
+
+/** The visitor and festival overlays use the shorter cardRect; every other overlay uses the full
+ *  panelRect. input.js calls this to know which frame's close/fulfill buttons it is hitting. */
+export function rectForOverlay(overlay) {
+  return overlay === 'visitor' || overlay === 'festival' ? cardRect() : panelRect();
+}
+
+export function closeButtonRect(rect = panelRect()) {
+  return { x: rect.x + rect.w - 40, y: rect.y + 10, w: 30, h: 30 };
 }
 
 export function shopTabRects() {
@@ -51,8 +62,8 @@ function drawShopTabs(ctx, state) {
   });
 }
 
-export function drawPanelFrame(ctx, title) {
-  const p = panelRect();
+export function drawPanelFrame(ctx, title, rect = panelRect()) {
+  const p = rect;
   ctx.save();
   ctx.fillStyle = 'rgba(14,27,34,0.72)';
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
@@ -67,7 +78,7 @@ export function drawPanelFrame(ctx, title) {
   ctx.font = 'bold 24px Georgia, serif';
   ctx.textAlign = 'left';
   ctx.fillText(title, p.x + 24, p.y + 40);
-  const c = closeButtonRect();
+  const c = closeButtonRect(p);
   ctx.fillStyle = '#d94f3d';
   roundRect(ctx, c.x, c.y, c.w, c.h, 6);
   ctx.fill();
@@ -190,52 +201,77 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
   ctx.fillText(line, x, yy);
 }
 
-export function fulfillButtonRect() {
-  const p = panelRect();
+export function fulfillButtonRect(rect = panelRect()) {
+  const p = rect;
   return { x: p.x + p.w - 190, y: p.y + p.h - 60, w: 150, h: 36 };
 }
 
+function drawChainDots(ctx, x, y, total, completed) {
+  for (let i = 0; i < total; i++) {
+    ctx.beginPath();
+    ctx.arc(x + i * 20, y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = i < completed ? '#5E8C4A' : 'rgba(43,59,47,0.25)';
+    ctx.fill();
+  }
+}
+
 export function drawVisitorDialogue(ctx, state, portraitsImg, visitor) {
-  const p = drawPanelFrame(ctx, `${visitor.name}, ${visitor.role}`);
+  const p = drawPanelFrame(ctx, `${visitor.name}, ${visitor.role}`, cardRect());
   if (portraitsImg) {
     const r = portraitRect(portraitsImg, visitor.portrait);
     ctx.save();
-    roundRect(ctx, p.x + 24, p.y + 56, 160, 160, 10);
+    roundRect(ctx, p.x + 24, p.y + 56, 150, 150, 10);
     ctx.clip();
-    ctx.drawImage(portraitsImg, r.sx, r.sy, r.sw, r.sh, p.x + 24, p.y + 56, 160, 160);
+    ctx.drawImage(portraitsImg, r.sx, r.sy, r.sw, r.sh, p.x + 24, p.y + 56, 150, 150);
     ctx.restore();
   }
+  const progress = state.visitorProgress[visitor.id];
+  ctx.textAlign = 'right';
+  ctx.font = '11px Georgia, serif';
+  ctx.fillStyle = '#5a4a3b';
+  ctx.fillText(`Order ${Math.min(progress + 1, visitor.chain.length)} of ${visitor.chain.length}`, p.x + p.w - 60, p.y + 46);
+  drawChainDots(ctx, p.x + p.w - 60 - (visitor.chain.length - 1) * 20, p.y + 60, visitor.chain.length, progress);
+
+  const earned = visitor.chain.slice(0, progress).reduce((sum, s) => sum + s.reward, 0);
   const step = visitorStep(state, visitor.id);
   ctx.fillStyle = '#2b3b2f';
   ctx.font = '14px Georgia, serif';
   ctx.textAlign = 'left';
-  const textX = p.x + 208;
-  if (!step) {
-    wrapText(ctx, visitor.intro, textX, p.y + 90, p.w - 240, 20);
-    wrapText(ctx, 'Nothing more to ask for, for now — come back after the next harvest.', textX, p.y + 160, p.w - 240, 20);
-    return;
-  }
-  wrapText(ctx, visitor.intro, textX, p.y + 90, p.w - 240, 20);
-  ctx.font = 'bold 13px Georgia, serif';
-  ctx.fillText('Asking for:', textX, p.y + 160);
-  ctx.font = '13px Georgia, serif';
-  step.needs.forEach((n, i) => {
-    const have = state.harvest[n.crop] ?? 0;
-    ctx.fillStyle = have >= n.qty ? '#5E8C4A' : '#d94f3d';
-    ctx.fillText(`${n.crop.replace(/-/g, ' ')}  ${have}/${n.qty}`, textX + 10, p.y + 182 + i * 18);
-  });
-  ctx.fillStyle = '#E8A33D';
-  ctx.font = 'bold 13px Georgia, serif';
-  ctx.fillText(step.needs.length === 0 ? `Reward: a verdict` : `Reward: ${step.reward}g`, textX, p.y + p.h - 70);
+  const textX = p.x + 198;
+  wrapText(ctx, visitor.intro, textX, p.y + 82, p.w - 230, 19);
 
-  const canFulfill = canFulfillVisitor(state, visitor.id);
-  const r = fulfillButtonRect();
-  ctx.fillStyle = canFulfill ? '#5E8C4A' : 'rgba(94,140,74,0.35)';
-  roundRect(ctx, r.x, r.y, r.w, r.h, 8);
-  ctx.fill();
-  ctx.fillStyle = '#F5E9D0';
-  ctx.textAlign = 'center';
-  ctx.fillText(step.needs.length === 0 ? 'Speak' : 'Fulfill Order', r.x + r.w / 2, r.y + 23);
+  if (!step) {
+    ctx.font = 'italic 14px Georgia, serif';
+    ctx.fillStyle = '#5E8C4A';
+    wrapText(ctx, 'Chain complete — nothing more to ask for, for now.', textX, p.y + 140, p.w - 230, 19);
+  } else {
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.fillStyle = '#2b3b2f';
+    ctx.fillText(step.needs.length === 0 ? 'Nothing to bring — just a visit.' : 'Asking for:', textX, p.y + 140);
+    ctx.font = '13px Georgia, serif';
+    step.needs.forEach((n, i) => {
+      const have = state.harvest[n.crop] ?? 0;
+      ctx.fillStyle = have >= n.qty ? '#5E8C4A' : '#d94f3d';
+      ctx.fillText(`${n.crop.replace(/-/g, ' ')}  ${have}/${n.qty}`, textX + 10, p.y + 160 + i * 18);
+    });
+  }
+  ctx.font = '12px Georgia, serif';
+  ctx.fillStyle = '#5a4a3b';
+  ctx.fillText(`Earned from ${visitor.name} so far: ${earned}g`, textX, p.y + p.h - 46);
+  if (step) {
+    ctx.fillStyle = '#E8A33D';
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.fillText(step.needs.length === 0 ? 'Reward: a verdict' : `Reward: ${step.reward}g`, textX, p.y + p.h - 70);
+
+    const canFulfill = canFulfillVisitor(state, visitor.id);
+    const r = fulfillButtonRect(p);
+    ctx.fillStyle = canFulfill ? '#5E8C4A' : 'rgba(94,140,74,0.35)';
+    roundRect(ctx, r.x, r.y, r.w, r.h, 8);
+    ctx.fill();
+    ctx.fillStyle = '#F5E9D0';
+    ctx.textAlign = 'center';
+    ctx.fillText(step.needs.length === 0 ? 'Speak' : 'Fulfill Order', r.x + r.w / 2, r.y + 23);
+  }
 }
 
 export function drawAchievements(ctx, state) {
@@ -252,27 +288,46 @@ export function drawAchievements(ctx, state) {
 }
 
 export function drawFestival(ctx, state, portraitsImg) {
-  const p = drawPanelFrame(ctx, 'The Harvest Festival');
+  const p = drawPanelFrame(ctx, 'The Harvest Festival', cardRect());
   if (portraitsImg) {
     const r = portraitRect(portraitsImg, 5);
     ctx.save();
-    roundRect(ctx, p.x + 24, p.y + 56, 160, 160, 10);
+    roundRect(ctx, p.x + 24, p.y + 56, 150, 150, 10);
     ctx.clip();
-    ctx.drawImage(portraitsImg, r.sx, r.sy, r.sw, r.sh, p.x + 24, p.y + 56, 160, 160);
+    ctx.drawImage(portraitsImg, r.sx, r.sy, r.sw, r.sh, p.x + 24, p.y + 56, 150, 150);
     ctx.restore();
   }
-  const textX = p.x + 208;
+  const textX = p.x + 198;
   ctx.fillStyle = '#2b3b2f';
   ctx.font = '14px Georgia, serif';
   ctx.textAlign = 'left';
-  wrapText(ctx, 'Warden Thistlewood walks every terrace by lantern light, counting beds, tasting what\'s ripe, reading the season in the soil.', textX, p.y + 90, p.w - 240, 20);
-  ctx.font = 'bold 14px Georgia, serif';
-  ctx.fillStyle = '#E8A33D';
-  ctx.fillText(`${state.stats.harvestedTotal} crops harvested this year · ${state.achievements.size} marks in the journal`, textX, p.y + 170);
-  ctx.font = 'italic 14px Georgia, serif';
+  wrapText(ctx, 'Warden Thistlewood walks every terrace by lantern light, counting beds, tasting what\'s ripe, reading the season in the soil.', textX, p.y + 82, p.w - 230, 19);
+
+  const terracesUp = state.terraces.filter((t) => t.unlocked).length;
+  const stats = [
+    ['Crops harvested this year', state.stats.harvestedTotal],
+    ['Gold in the jar', `${state.gold}g`],
+    ['Achievements earned', `${state.achievements.size} / 20`],
+    ['Terraces restored', `${terracesUp} / 3`],
+  ];
+  ctx.font = '13px Georgia, serif';
+  stats.forEach(([label, value], i) => {
+    const y = p.y + 142 + i * 20;
+    ctx.fillStyle = '#5a4a3b';
+    ctx.fillText(label, textX, y);
+    ctx.fillStyle = '#E8A33D';
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(String(value), p.x + p.w - 60, y);
+    ctx.textAlign = 'left';
+    ctx.font = '13px Georgia, serif';
+  });
+
+  ctx.font = 'italic 13px Georgia, serif';
   ctx.fillStyle = '#5a4a3b';
-  wrapText(ctx, '"Mistfall Terraces, restored." The Bloomwarden\'s verdict is in — and the garden goes on, season after season, for as long as you tend it.', textX, p.y + 200, p.w - 240, 20);
-  const r = fulfillButtonRect();
+  wrapText(ctx, '"Mistfall Terraces, restored." The Bloomwarden\'s verdict is in — and the garden goes on, season after season, for as long as you tend it.', textX, p.y + 240, p.w - 230, 18);
+
+  const r = fulfillButtonRect(p);
   ctx.fillStyle = '#5E8C4A';
   roundRect(ctx, r.x - 20, r.y, r.w + 20, r.h, 8);
   ctx.fill();

@@ -67,19 +67,32 @@ export function drawBottomBar(ctx, state) {
   });
 
   const harvestX = 16 + 6 * SLOT_W + 30;
+  const harvestRight = toolbarRects()[0].x - 24;
+  const total = harvestTotal(state);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#F5E9D0';
+  ctx.fillStyle = total > state.harvestCapacity ? '#d94f3d' : '#F5E9D0';
   ctx.font = '12px Georgia, serif';
-  ctx.fillText(`HARVEST BASKET  ${harvestTotal(state)}/${state.harvestCapacity}`, harvestX, VIEW.sceneBottom + 12);
-  const owned = CROPS.filter((c) => state.harvest[c.id] > 0).slice(0, 10);
-  owned.forEach((crop, i) => {
-    const x = harvestX + i * 36, y = VIEW.sceneBottom + 20;
-    drawCropSprite(ctx, x + 12, y + 20, 28, crop, crop.stages.length - 1, false);
+  const kinds = CROPS.filter((c) => state.harvest[c.id] > 0);
+  ctx.fillText(`HARVEST BASKET  ${total}/${state.harvestCapacity}  (${kinds.length} kind${kinds.length === 1 ? '' : 's'})`, harvestX, VIEW.sceneBottom + 12);
+
+  const iconW = 34;
+  const maxIcons = Math.max(0, Math.floor((harvestRight - harvestX) / iconW) - 1);
+  const shown = kinds.slice(0, maxIcons);
+  shown.forEach((crop, i) => {
+    const x = harvestX + i * iconW, y = VIEW.sceneBottom + 20;
+    drawCropSprite(ctx, x + 11, y + 18, 26, crop, crop.stages.length - 1, false);
     ctx.fillStyle = '#F5E9D0';
-    ctx.font = 'bold 11px Georgia, serif';
+    ctx.font = 'bold 10px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText(String(state.harvest[crop.id]), x + 12, y + 32);
+    ctx.fillText(String(state.harvest[crop.id]), x + 11, y + 30);
   });
+  if (kinds.length > shown.length) {
+    const x = harvestX + shown.length * iconW;
+    ctx.fillStyle = '#7FA6B8';
+    ctx.font = 'italic 12px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`+${kinds.length - shown.length} more`, x, VIEW.sceneBottom + 36);
+  }
   ctx.restore();
 }
 
